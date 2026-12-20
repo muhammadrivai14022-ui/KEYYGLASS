@@ -39,6 +39,8 @@ class MainActivity : Activity(), InputReader.Listener {
     private lateinit var tvOverlay: TextView
     private lateinit var bOn: TextView
     private lateinit var bOff: TextView
+    private lateinit var bModeA: TextView
+    private lateinit var bModeN: TextView
     private lateinit var bShow: TextView
     private lateinit var bHide: TextView
     private lateinit var bLock: TextView
@@ -136,8 +138,11 @@ class MainActivity : Activity(), InputReader.Listener {
         // --- Overlay
         val c3 = card("Overlay layar")
         tvOverlay = label("-", 13f, SUB).also { c3.addView(it, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(6) }) }
+        bModeA = btn("Mode tembus game") { setMode(1) }
+        bModeN = btn("Mode biasa") { setMode(0) }
+        rowOf(c3, bModeA, bModeN)
         bOn = btn("Nyalakan") { overlayOn() }
-        bOff = btn("Matikan") { Prefs.on = false; stopService(Intent(this, OverlayService::class.java)); refresh() }
+        bOff = btn("Matikan") { Prefs.on = false; stopOverlays(); refresh() }
         rowOf(c3, bOn, bOff)
         bShow = btn("Tampil") { Prefs.shown = true; applyOverlay(); refresh() }
         bHide = btn("Sembunyi") { Prefs.shown = false; applyOverlay(); refresh() }
@@ -198,7 +203,22 @@ class MainActivity : Activity(), InputReader.Listener {
         startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
     }
 
+    private fun stopOverlays() {
+        stopService(Intent(this, OverlayService::class.java))
+        KeyGlassA11y.instance?.hide()
+    }
+
+    private fun setMode(m: Int) { stopOverlays(); Prefs.mode = m; Prefs.on = false; refresh() }
+
     private fun overlayOn() {
+        if (Prefs.mode == 1) {
+            val a = KeyGlassA11y.instance
+            if (a == null) {
+                Toast.makeText(this, "Aktifkan KeyGlass di Aksesibilitas (Layanan terinstal)", Toast.LENGTH_LONG).show()
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); return
+            }
+            Prefs.on = true; a.show(); refresh(); return
+        }
         if (!Settings.canDrawOverlays(this)) { askOverlayPerm(); return }
         Prefs.on = true
         val i = Intent(this, OverlayService::class.java).setAction(OverlayService.APPLY)
@@ -208,6 +228,7 @@ class MainActivity : Activity(), InputReader.Listener {
 
     private fun applyOverlay() {
         if (!Prefs.on) return
+        if (Prefs.mode == 1) { KeyGlassA11y.instance?.show(); return }
         val i = Intent(this, OverlayService::class.java).setAction(OverlayService.APPLY)
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
     }
@@ -226,7 +247,10 @@ class MainActivity : Activity(), InputReader.Listener {
             else -> "Siap" to "Tekan \"Mulai baca\"."
         }
         tvStatus.text = s; tvDetail.text = d
-        tvOverlay.text = if (Settings.canDrawOverlays(this)) "Izin overlay aktif." else "Izin overlay belum diberikan."
+        tvOverlay.text = if (Prefs.mode == 1)
+            (if (KeyGlassA11y.instance != null) "Aksesibilitas aktif." else "Aksesibilitas belum aktif: Pengaturan > Aksesibilitas > KeyGlass.")
+        else (if (Settings.canDrawOverlays(this)) "Izin overlay aktif." else "Izin overlay belum diberikan.")
+        style(bModeA, Prefs.mode == 1); style(bModeN, Prefs.mode == 0)
         style(bOn, Prefs.on); style(bOff, !Prefs.on)
         style(bShow, Prefs.shown); style(bHide, !Prefs.shown)
         style(bLock, Prefs.locked); style(bUnlock, !Prefs.locked)

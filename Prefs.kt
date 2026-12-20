@@ -6,7 +6,7 @@ import android.content.SharedPreferences
 object Prefs {
     private lateinit var sp: SharedPreferences
     fun init(c: Context) { if (!::sp.isInitialized) sp = c.applicationContext.getSharedPreferences("kg", Context.MODE_PRIVATE) }
-    var theme: Int get() = sp.getInt("theme", 0); set(v) = sp.edit().putInt("theme", v).apply()
+    var theme: Int get() = sp.getInt("theme", 5); set(v) = sp.edit().putInt("theme", v).apply()
     var size: Int get() = sp.getInt("size", 50); set(v) = sp.edit().putInt("size", v).apply()      // 0..100
     var opacity: Int get() = sp.getInt("opacity", 85); set(v) = sp.edit().putInt("opacity", v).apply() // 20..100
     var mode: Int get() = sp.getInt("mode", 1); set(v) = sp.edit().putInt("mode", v).apply() // 0 biasa, 1 aksesibilitas

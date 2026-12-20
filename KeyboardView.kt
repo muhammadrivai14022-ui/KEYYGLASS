@@ -11,14 +11,15 @@ import kotlin.math.abs
 class KeyboardView(ctx: Context) : View(ctx) {
     companion object {
         fun aspect(theme: Int) = if (theme == 4) 7.4f / 10.4f else 5.4f / 10.4f
-        val THEME_NAMES = arrayOf("Amber", "Es", "Polos", "Gambar", "Maskot")
+        val THEME_NAMES = arrayOf("Amber", "Es", "Polos", "Gambar", "Maskot", "Mono")
         // bg, tombol, garis, aktif, teks, teks aktif
         private val THEMES = arrayOf(
             intArrayOf(0xFF12151C.toInt(), 0xFF222733.toInt(), 0xFF3A4152.toInt(), 0xFFFFB020.toInt(), 0xFFC9CED8.toInt(), 0xFF1A1200.toInt()),
             intArrayOf(0xFF0B1620.toInt(), 0xFF152433.toInt(), 0xFF2B4560.toInt(), 0xFF4FD8F0.toInt(), 0xFFB5CDE0.toInt(), 0xFF00222A.toInt()),
             intArrayOf(0x00000000, 0x55000000, 0xAAFFFFFF.toInt(), 0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt(), 0xFF000000.toInt()),
             intArrayOf(0xFF000000.toInt(), 0x66000000, 0xAAFFFFFF.toInt(), 0xFFFFB020.toInt(), 0xFFFFFFFF.toInt(), 0xFF1A1200.toInt()),
-            intArrayOf(0xFF10141B.toInt(), 0xCC222733.toInt(), 0xFF3A4152.toInt(), 0xFFFFB020.toInt(), 0xFFC9CED8.toInt(), 0xFF1A1200.toInt())
+            intArrayOf(0xFF10141B.toInt(), 0xCC222733.toInt(), 0xFF3A4152.toInt(), 0xFFFFB020.toInt(), 0xFFC9CED8.toInt(), 0xFF1A1200.toInt()),
+            intArrayOf(0xFF000000.toInt(), 0xFF111111.toInt(), 0xFF3A3A3A.toInt(), 0xFFFFFFFF.toInt(), 0xFFBDBDBD.toInt(), 0xFF000000.toInt())
         )
         private class K(val id: String, val label: String, val row: Int, val x: Float, val w: Float)
         private val KEYS: List<K> = run {

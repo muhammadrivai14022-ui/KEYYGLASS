@@ -30,6 +30,8 @@ import android.widget.Toast
 import rikka.shizuku.Shizuku
 
 class MainActivity : Activity(), InputReader.Listener {
+    // Ganti nama di bawah ini dengan namamu
+    private val CREDIT = "CREATE BY NAMAMU"
     private val BG = 0xFF000000.toInt()
     private val CARD = 0xFF0C0C0C.toInt()
     private val LINE = 0xFF262626.toInt()
@@ -216,6 +218,7 @@ class MainActivity : Activity(), InputReader.Listener {
         setContentView(frame)
 
         if (b == null) {
+            Toast.makeText(this, CREDIT, Toast.LENGTH_LONG).show()
             enterViews.forEach { it.alpha = 0f }
             frame.addView(buildSplash(), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         } else {

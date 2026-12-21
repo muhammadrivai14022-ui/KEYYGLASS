@@ -10,8 +10,8 @@ import kotlin.math.abs
 
 class KeyboardView(ctx: Context) : View(ctx) {
     companion object {
-        fun aspect(theme: Int) = if (theme == 4 || theme == 6) 7.4f / 10.4f else 5.4f / 10.4f
-        val THEME_NAMES = arrayOf("Amber", "Es", "Polos", "Gambar", "Maskot", "Mono", "Maskot 3D")
+        fun aspect(theme: Int) = if (theme == 4 || theme == 6 || theme == 7 || theme == 8) 7.6f / 10.4f else 5.4f / 10.4f
+        val THEME_NAMES = arrayOf("Amber", "Es", "Polos", "Gambar", "Maskot", "Mono", "Maskot 3D", "Bongo Cat", "Umaru")
         // bg, tombol, garis, aktif, teks, teks aktif
         private val THEMES = arrayOf(
             intArrayOf(0xFF12151C.toInt(), 0xFF222733.toInt(), 0xFF3A4152.toInt(), 0xFFFFB020.toInt(), 0xFFC9CED8.toInt(), 0xFF1A1200.toInt()),
@@ -20,7 +20,9 @@ class KeyboardView(ctx: Context) : View(ctx) {
             intArrayOf(0xFF000000.toInt(), 0x66000000, 0xAAFFFFFF.toInt(), 0xFFFFB020.toInt(), 0xFFFFFFFF.toInt(), 0xFF1A1200.toInt()),
             intArrayOf(0xFF10141B.toInt(), 0xCC222733.toInt(), 0xFF3A4152.toInt(), 0xFFFFB020.toInt(), 0xFFC9CED8.toInt(), 0xFF1A1200.toInt()),
             intArrayOf(0xFF000000.toInt(), 0xFF111111.toInt(), 0xFF3A3A3A.toInt(), 0xFFFFFFFF.toInt(), 0xFFBDBDBD.toInt(), 0xFF000000.toInt()),
-            intArrayOf(0xFF0B0E14.toInt(), 0xFF2A3040.toInt(), 0xFF4A5268.toInt(), 0xFFFFB020.toInt(), 0xFFD6DAE3.toInt(), 0xFF1A1200.toInt())
+            intArrayOf(0xFF0B0E14.toInt(), 0xFF2A3040.toInt(), 0xFF4A5268.toInt(), 0xFFFFB020.toInt(), 0xFFD6DAE3.toInt(), 0xFF1A1200.toInt()),
+            intArrayOf(0xFF0D1117.toInt(), 0xFF1B222C.toInt(), 0xFF343E4E.toInt(), 0xFF4FD8F0.toInt(), 0xFFE2E8F0.toInt(), 0xFF061A21.toInt()),
+            intArrayOf(0xFF14110F.toInt(), 0xFF28211C.toInt(), 0xFF4A3B30.toInt(), 0xFFF47224.toInt(), 0xFFFFEDD5.toInt(), 0xFF240D00.toInt())
         )
         fun blend(a: Int, b: Int, f: Float): Int {
             val g = 1f - f
@@ -89,7 +91,9 @@ class KeyboardView(ctx: Context) : View(ctx) {
     override fun onDraw(c: Canvas) {
         val t = THEMES[theme.coerceIn(0, THEMES.size - 1)]
         val u = width / 10.4f
-        val chr = theme == 4 || theme == 6
+        val isBongo = theme == 7
+        val isUmaru = theme == 8
+        val chr = theme == 4 || theme == 6 || isBongo || isUmaru
         val d3 = theme == 6
         val oy = if (chr) height - 5.4f * u else (height - 5.4f * u) / 2f
         val ox = 0.2f * u
@@ -121,6 +125,138 @@ class KeyboardView(ctx: Context) : View(ctx) {
         if (d3) m3.mapPoints(pts)
         val plx = pts[0]; val ply = pts[1]; val prx = pts[2]; val pry = pts[3]
         if (chr) {
+            if (isBongo) {
+                val hx = ox + 4.3f * u
+                val hy = oy - 0.15f * u
+                // Meja & mousepad + mini keycaps khas Bongo Cat
+                p.style = Paint.Style.FILL; p.color = 0xFFF1F4F8.toInt()
+                val deskPoly = android.graphics.Path().apply {
+                    moveTo(ox + 0.1f * u, oy + 2.5f * u)
+                    lineTo(ox + 7.5f * u, oy + 2.85f * u)
+                    lineTo(ox + 7.5f * u, oy + 5.15f * u)
+                    lineTo(ox + 0.1f * u, oy + 5.15f * u)
+                    close()
+                }
+                c.drawPath(deskPoly, p)
+                p.color = 0xFFB8C0CC.toInt()
+                val padPoly = android.graphics.Path().apply {
+                    moveTo(ox + 0.5f * u, oy + 2.85f * u)
+                    lineTo(ox + 2.6f * u, oy + 3.0f * u)
+                    lineTo(ox + 2.0f * u, oy + 4.85f * u)
+                    lineTo(ox + 0.25f * u, oy + 4.7f * u)
+                    close()
+                }
+                c.drawPath(padPoly, p)
+                // Telinga & kepala Bongo Cat
+                p.color = Color.WHITE
+                val earL = android.graphics.Path().apply {
+                    moveTo(hx - 1.15f * u, hy - 0.55f * u)
+                    lineTo(hx - 0.85f * u, hy - 1.45f * u)
+                    lineTo(hx - 0.25f * u, hy - 0.85f * u)
+                    close()
+                }
+                val earR = android.graphics.Path().apply {
+                    moveTo(hx + 0.55f * u, hy - 0.78f * u)
+                    lineTo(hx + 1.15f * u, hy - 1.25f * u)
+                    lineTo(hx + 1.05f * u, hy - 0.45f * u)
+                    close()
+                }
+                c.drawPath(earL, p); c.drawPath(earR, p)
+                p.style = Paint.Style.STROKE; p.strokeWidth = 0.06f * u; p.color = 0xFF14181F.toInt()
+                c.drawPath(earL, p); c.drawPath(earR, p)
+
+                r.set(hx - 1.55f * u, hy - 0.95f * u, hx + 1.45f * u, hy + 1.35f * u)
+                p.style = Paint.Style.FILL; p.color = Color.WHITE
+                c.drawArc(r, 180f, 180f, true, p)
+                c.drawRect(hx - 1.55f * u, hy + 0.15f * u, hx + 1.45f * u, hy + 2.55f * u, p)
+                p.style = Paint.Style.STROKE; p.strokeWidth = 0.06f * u; p.color = 0xFF14181F.toInt()
+                c.drawArc(r, 180f, 180f, false, p)
+                c.drawLine(hx - 1.55f * u, hy + 0.15f * u, hx - 1.55f * u, hy + 2.55f * u, p)
+                c.drawLine(hx + 1.45f * u, hy + 0.15f * u, hx + 1.45f * u, hy + 2.55f * u, p)
+
+                // Wajah Bongo Cat: mata, mulut 'w', dan telapak kaki kanan ber-paw pink
+                val lx = mx * 0.07f * u; val ly = my * 0.07f * u
+                p.style = Paint.Style.FILL; p.color = 0xFF14181F.toInt()
+                c.drawCircle(hx - 0.65f * u + lx, hy - 0.05f * u + ly, 0.14f * u, p)
+                // Mulut 'w'
+                p.style = Paint.Style.STROKE; p.strokeWidth = 0.055f * u
+                r.set(hx - 0.26f * u + lx, hy + 0.02f * u + ly, hx + 0.02f * u + lx, hy + 0.24f * u + ly)
+                c.drawArc(r, 0f, 180f, false, p)
+                r.set(hx + 0.02f * u + lx, hy + 0.02f * u + ly, hx + 0.30f * u + lx, hy + 0.24f * u + ly)
+                c.drawArc(r, 0f, 180f, false, p)
+
+                // Cakar kanan terangkat dengan bantalan pink
+                val pawX = hx + 0.72f * u + lx; val pawY = hy + 0.12f * u + ly
+                r.set(pawX - 0.38f * u, pawY - 0.65f * u, pawX + 0.38f * u, pawY + 0.65f * u)
+                p.style = Paint.Style.FILL; p.color = Color.WHITE; c.drawOval(r, p)
+                p.style = Paint.Style.STROKE; p.strokeWidth = 0.055f * u; p.color = 0xFF14181F.toInt(); c.drawOval(r, p)
+                p.style = Paint.Style.FILL; p.color = 0xFFFF9FB0.toInt()
+                c.drawCircle(pawX, pawY + 0.22f * u, 0.18f * u, p)
+                c.drawCircle(pawX - 0.20f * u, pawY - 0.06f * u, 0.08f * u, p)
+                c.drawCircle(pawX, pawY - 0.12f * u, 0.08f * u, p)
+                c.drawCircle(pawX + 0.20f * u, pawY - 0.06f * u, 0.08f * u, p)
+
+                // Lengan kiri mengarah ke mouse
+                p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND; p.strokeWidth = 0.42f * u; p.color = 0xFF14181F.toInt()
+                c.drawLine(hx - 1.35f * u, hy + 0.35f * u, plx, ply, p)
+                p.strokeWidth = 0.30f * u; p.color = Color.WHITE
+                c.drawLine(hx - 1.35f * u, hy + 0.35f * u, plx, ply, p)
+                p.strokeCap = Paint.Cap.BUTT
+            } else if (isUmaru) {
+                val hx = ox + 4.3f * u
+                val hy = oy + 0.25f * u
+                val hood = 0xFFF47224.toInt()
+                val hoodDark = 0xFF3A1D10.toInt()
+                val skinTone = 0xFFFFE4CC.toInt()
+                val eyeBrown = 0xFF5E1B1B.toInt()
+
+                // Telinga hamster hoodie Umaru
+                p.style = Paint.Style.FILL; p.color = hood
+                c.drawCircle(hx - 0.95f * u, hy - 0.85f * u, 0.32f * u, p)
+                c.drawCircle(hx + 0.95f * u, hy - 0.85f * u, 0.32f * u, p)
+                p.style = Paint.Style.STROKE; p.strokeWidth = 0.05f * u; p.color = hoodDark
+                c.drawCircle(hx - 0.95f * u, hy - 0.85f * u, 0.32f * u, p)
+                c.drawCircle(hx + 0.95f * u, hy - 0.85f * u, 0.32f * u, p)
+
+                // Kepala hoodie oranye & wajah mengintip di balik meja
+                r.set(hx - 1.35f * u, hy - 0.85f * u, hx + 1.35f * u, hy + 1.45f * u)
+                p.style = Paint.Style.FILL; p.color = hood
+                c.drawArc(r, 180f, 180f, true, p)
+                p.style = Paint.Style.STROKE; p.strokeWidth = 0.05f * u; p.color = hoodDark
+                c.drawArc(r, 180f, 180f, false, p)
+
+                r.set(hx - 1.05f * u, hy - 0.52f * u, hx + 1.05f * u, hy + 1.25f * u)
+                p.style = Paint.Style.FILL; p.color = skinTone
+                c.drawArc(r, 180f, 180f, true, p)
+
+                // Mata & senyum khas Umaru
+                val lx = mx * 0.07f * u; val ly = my * 0.07f * u
+                for (s in intArrayOf(-1, 1)) {
+                    val ex = hx + s * 0.42f * u + lx; val ey = hy + 0.05f * u + ly
+                    p.style = Paint.Style.FILL; p.color = eyeBrown
+                    c.drawCircle(ex, ey, 0.19f * u, p)
+                    p.color = Color.WHITE
+                    c.drawCircle(ex + 0.06f * u, ey - 0.06f * u, 0.06f * u, p)
+                }
+                p.style = Paint.Style.STROKE; p.strokeWidth = 0.045f * u; p.color = eyeBrown
+                r.set(hx - 0.22f * u + lx, hy + 0.22f * u + ly, hx + 0.22f * u + lx, hy + 0.44f * u + ly)
+                c.drawArc(r, 15f, 150f, false, p)
+
+                // Lengan kanan terangkat & lengan kiri ke arah mouse
+                r.set(hx + 0.72f * u, hy - 0.15f * u, hx + 1.15f * u, hy + 1.35f * u)
+                p.style = Paint.Style.FILL; p.color = Color.WHITE; c.drawRoundRect(r, 0.22f * u, 0.22f * u, p)
+                p.style = Paint.Style.STROKE; p.strokeWidth = 0.045f * u; p.color = hoodDark; c.drawRoundRect(r, 0.22f * u, 0.22f * u, p)
+
+                p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND; p.strokeWidth = 0.26f * u; p.color = Color.WHITE
+                c.drawLine(hx - 0.65f * u, hy + 0.75f * u, plx, ply, p)
+                p.strokeCap = Paint.Cap.BUTT
+
+                // Garis tepi meja kayu di depan karakter
+                p.style = Paint.Style.FILL; p.color = 0xFF6E4F3A.toInt()
+                c.drawRect(ox + 0.15f * u, oy + 1.45f * u, ox + 7.45f * u, oy + 1.72f * u, p)
+                p.color = 0xFFE5C8A3.toInt()
+                c.drawRect(ox + 0.15f * u, oy + 1.72f * u, ox + 7.45f * u, oy + 5.15f * u, p)
+            } else {
             val hx = ox + 3.7f * u
             val hy = oy - 0.1f * u
             p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND; p.strokeWidth = 0.3f * u; p.color = SHADE
@@ -154,7 +290,9 @@ class KeyboardView(ctx: Context) : View(ctx) {
             else { p.style = Paint.Style.STROKE; p.strokeWidth = 0.05f * u; r.set(hx - 0.15f * u, hy + 0.12f * u, hx + 0.15f * u, hy + 0.38f * u); c.drawArc(r, 20f, 140f, false, p) }
         }
 
-        val sk = skin
+        }
+
+                val sk = skin
         if (theme == 3 && sk != null) {
             c.save()
             val path = android.graphics.Path()

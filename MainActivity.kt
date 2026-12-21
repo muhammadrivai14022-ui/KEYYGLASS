@@ -174,7 +174,7 @@ class MainActivity : Activity(), InputReader.Listener {
             val t = btn(n) { switchTheme(i) }
             themeBtns.add(t); chips.add(t)
         }
-        chips.chunked(3).forEach { rowOf(c2, *it.toTypedArray()) }
+        chips.chunked(4).forEach { rowOf(c2, *it.toTypedArray()) }
         rowOf(c2, btn("Pilih gambar skin") { pickSkin() })
         c2.addView(label("Tekan tombol atau gerakkan mouse untuk mencoba.", 12f, SUB),
             LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) })

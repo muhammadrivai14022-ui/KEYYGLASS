@@ -1,397 +1,203 @@
 package id.keyglass.overlay
 
-import android.animation.ObjectAnimator
-import android.animation.ValueAnimator
 import android.app.Activity
+import android.app.AlertDialog
+import android.app.Dialog
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.ColorStateList
 import android.graphics.Color
-import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
-import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-import android.view.animation.DecelerateInterpolator
+import android.view.Window
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import rikka.shizuku.Shizuku
 
-class MainActivity : Activity(), InputReader.Listener {
-    // Ganti nama di bawah ini dengan namamu
-    private val CREDIT = "CREATE BY APAI"
-    private val BG = 0xFF000000.toInt()
-    private val CARD = 0xFF0C0C0C.toInt()
-    private val LINE = 0xFF262626.toInt()
-    private val CHIP = 0xFF161616.toInt()
-    private val FG = 0xFFFFFFFF.toInt()
-    private val SUB = 0xFF8C8C8C.toInt()
-
+class MainActivity : Activity() {
     private val h = Handler(Looper.getMainLooper())
     private lateinit var root: LinearLayout
-    private lateinit var frame: FrameLayout
-    private lateinit var preview: KeyboardView
-    private lateinit var dot: View
-    private lateinit var tvStatus: TextView
-    private lateinit var tvDetail: TextView
-    private lateinit var tvOverlay: TextView
-    private lateinit var bOn: TextView
-    private lateinit var bOff: TextView
-    private lateinit var bSndOn: TextView
-    private lateinit var bSndOff: TextView
-    private lateinit var bModeA: TextView
-    private lateinit var bModeN: TextView
-    private lateinit var bShow: TextView
-    private lateinit var bHide: TextView
-    private lateinit var bLock: TextView
-    private lateinit var bUnlock: TextView
-    private val themeBtns = ArrayList<TextView>()
-    private val enterViews = ArrayList<View>()
-    private var wantRead = false
-    private var splashDone = false
+    private lateinit var grid: LinearLayout
+    private lateinit var go: TextView
+    private lateinit var shzDot: View; private lateinit var shzTx: TextView
+    private lateinit var a11yDot: View; private lateinit var a11yTx: TextView
 
-    private val pulse by lazy {
-        ObjectAnimator.ofFloat(dot, "alpha", 1f, 0.15f).apply {
-            duration = 800; repeatCount = ValueAnimator.INFINITE; repeatMode = ValueAnimator.REVERSE
-        }
-    }
-
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-
-    private fun rounded(c: Int, r: Int, stroke: Boolean = true) = GradientDrawable().apply {
-        setColor(c); cornerRadius = dp(r).toFloat()
-        if (stroke) setStroke(dp(1), LINE)
-    }
-
-    private fun label(t: String, sp: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
-        text = t; textSize = sp; setTextColor(color)
-        if (bold) typeface = Typeface.DEFAULT_BOLD
-    }
-
-    private fun caps(t: String) = label(t.uppercase(), 11f, SUB, true).apply { letterSpacing = 0.2f }
+    private fun dp(v: Int) = UI.dp(this, v)
+    private fun lpw(top: Int = 0) = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(top) }
 
     private fun card(title: String): LinearLayout {
         val c = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+            orientation = LinearLayout.VERTICAL; background = UI.bg(this@MainActivity, UI.CARD, 20, 1)
             setPadding(dp(18), dp(16), dp(18), dp(18))
-            background = rounded(CARD, 16)
         }
-        root.addView(c, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) })
-        c.addView(caps(title))
-        enterViews.add(c)
+        c.addView(UI.text(this, title.uppercase(), 11f, UI.SUB, true).apply { letterSpacing = 0.14f })
+        root.addView(c, lpw(14))
         return c
     }
 
-    private fun btn(text: String, onClick: () -> Unit) = TextView(this).apply {
-        this.text = text; textSize = 14f; gravity = Gravity.CENTER
-        setPadding(dp(8), dp(13), dp(8), dp(13))
-        setOnClickListener { onClick() }
-        setOnTouchListener { v, e ->
-            when (e.action) {
-                MotionEvent.ACTION_DOWN -> v.animate().scaleX(0.95f).scaleY(0.95f).setDuration(90).start()
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> v.animate().scaleX(1f).scaleY(1f).setDuration(160).start()
-            }
-            false
-        }
-        style(this, false)
-    }
+    private fun dot(c: Int) = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(c) }
 
-    private fun style(b: TextView, active: Boolean) {
-        b.background = if (active) rounded(FG, 12, false) else rounded(CHIP, 12)
-        b.setTextColor(if (active) Color.BLACK else FG)
-        b.typeface = if (active) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-    }
-
-    private fun rowOf(parent: LinearLayout, vararg v: View): LinearLayout {
-        val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        v.forEachIndexed { i, x ->
-            r.addView(x, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { if (i < v.size - 1) marginEnd = dp(8) })
-        }
-        parent.addView(r, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) })
-        return r
-    }
-
-    private fun slider(parent: LinearLayout, name: String, min: Int, max: Int, cur: Int, onSet: (Int) -> Unit) {
-        val tv = label("$name  $cur", 13f, SUB)
-        val sb = SeekBar(this).apply {
-            this.max = max - min; progress = cur - min
-            progressTintList = ColorStateList.valueOf(FG)
-            thumbTintList = ColorStateList.valueOf(FG)
-            progressBackgroundTintList = ColorStateList.valueOf(LINE)
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(s: SeekBar, p: Int, u: Boolean) { tv.text = "$name  ${p + min}" }
-                override fun onStartTrackingTouch(s: SeekBar) {}
-                override fun onStopTrackingTouch(s: SeekBar) { onSet(s.progress + min) }
-            })
-        }
-        parent.addView(tv, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(14) })
-        parent.addView(sb)
+    private fun statusRow(parent: LinearLayout, name: String, onClick: () -> Unit): Pair<View, TextView> {
+        val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setOnClickListener { onClick() } }
+        val d = View(this)
+        r.addView(d, LinearLayout.LayoutParams(dp(10), dp(10)).apply { marginEnd = dp(12) })
+        r.addView(UI.text(this, name, 15f, UI.TXT), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        val t = UI.text(this, "", 13f, UI.SUB); r.addView(t)
+        r.setPadding(0, dp(12), 0, dp(4))
+        parent.addView(r, lpw())
+        return d to t
     }
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        Prefs.init(this); ClickSound.init(applicationContext)
-        window.statusBarColor = BG; window.navigationBarColor = BG
-        val sv = ScrollView(this).apply { setBackgroundColor(BG); isVerticalScrollBarEnabled = false }
-        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(48), dp(18), dp(32)) }
-        sv.addView(root)
+        Store.init(this)
+        window.statusBarColor = UI.BG; window.navigationBarColor = UI.BG
+        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(44), dp(18), dp(110)) }
+        val sv = ScrollView(this).apply { setBackgroundColor(UI.BG); isVerticalScrollBarEnabled = false; addView(root) }
 
-        // header
-        val title = label("KeyGlass", 34f, FG).apply { typeface = Typeface.create("sans-serif-light", Typeface.NORMAL); letterSpacing = 0.04f }
-        root.addView(title)
-        root.addView(label("Input overlay untuk keyboard dan mouse", 13f, SUB))
-        enterViews.add(title)
+        root.addView(UI.text(this, "KeyGlass", 28f, UI.TXT, true))
+        root.addView(UI.text(this, "Pemetaan keyboard dan mouse untuk game", 13f, UI.SUB))
 
-        // --- Input
-        val c1 = card("Sumber input")
-        val srow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        dot = View(this).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(FG) }; alpha = 0.3f }
-        srow.addView(dot, LinearLayout.LayoutParams(dp(9), dp(9)).apply { marginEnd = dp(10) })
-        tvStatus = label("-", 18f, FG, true)
-        srow.addView(tvStatus)
-        c1.addView(srow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) })
-        tvDetail = label("-", 13f, SUB).also { c1.addView(it, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(4) }) }
-        rowOf(c1,
-            btn("Mulai baca") { startRead() }.also { style(it, true) },
-            btn("Berhenti") { wantRead = false; InputReader.stop() })
+        val c1 = card("Status")
+        val s = statusRow(c1, "Shizuku") { shzAction() }; shzDot = s.first; shzTx = s.second
+        val a = statusRow(c1, "Aksesibilitas") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }; a11yDot = a.first; a11yTx = a.second
 
-        // --- Preview
-        val c2 = card("Pratinjau")
-        preview = KeyboardView(this).apply { skin = Prefs.loadSkin(this@MainActivity); theme = Prefs.theme }
-        c2.addView(preview, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) })
-        val chips = ArrayList<View>()
-        KeyboardView.THEME_NAMES.forEachIndexed { i, n ->
-            val t = btn(n) { switchTheme(i) }
-            themeBtns.add(t); chips.add(t)
+        val c2 = card("Game")
+        grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        c2.addView(grid, lpw(12))
+
+        val c3 = card("Grafis")
+        (c3.getChildAt(0) as TextView).visibility = View.GONE
+        c3.addView(UI.gfxPanel(this, null))
+
+        val c4 = card("Kontrol")
+        c4.addView(UI.seek(this, "Sensitivitas mouse", 10, 300, Store.sens, "%") { Store.sens = it }.root, lpw(12))
+        c4.addView(UI.seek(this, "Transparansi tombol", 20, 100, Store.iconAlpha, "%") { Store.iconAlpha = it }.root, lpw(14))
+        c4.addView(UI.seek(this, "Ukuran ikon mengambang", 0, 100, Store.iconSize, "%") { Store.iconSize = it }.root, lpw(14))
+        c4.addView(UI.text(this, "Alt kiri menjeda pemetaan agar kursor bisa dipakai. Perubahan tombol dan ikon berlaku saat game dimulai.", 12f, UI.SUB), lpw(14))
+
+        go = UI.text(this, "Mulai game", 16f, UI.ON_ACC, true).apply {
+            gravity = Gravity.CENTER; background = UI.bg(this@MainActivity, UI.ACC, 28)
+            setOnClickListener { start() }
         }
-        chips.chunked(3).forEach { rowOf(c2, *it.toTypedArray()) }
-        rowOf(c2, btn("Pilih gambar skin") { pickSkin() })
-        c2.addView(label("Tekan tombol atau gerakkan mouse untuk mencoba.", 12f, SUB),
-            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) })
-
-        // --- Suara
-        val cs = card("Suara keyboard")
-        cs.addView(label("Bunyi ketikan saat keyboard fisik ditekan.", 13f, SUB), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(8) })
-        bSndOn = btn("Nyala") { Prefs.soundOn = true; ClickSound.test(); refresh() }
-        bSndOff = btn("Mati") { Prefs.soundOn = false; refresh() }
-        rowOf(cs, bSndOn, bSndOff)
-        slider(cs, "Volume", 0, 100, Prefs.soundVol) { Prefs.soundVol = it; ClickSound.test() }
-        rowOf(cs, btn("Tes suara") { ClickSound.test() })
-
-        // --- Overlay
-        val c3 = card("Overlay layar")
-        tvOverlay = label("-", 13f, SUB).also { c3.addView(it, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(8) }) }
-        bModeA = btn("Mode tembus game") { setMode(1) }
-        bModeN = btn("Mode biasa") { setMode(0) }
-        rowOf(c3, bModeA, bModeN)
-        bOn = btn("Nyalakan") { overlayOn() }
-        bOff = btn("Matikan") { Prefs.on = false; stopOverlays(); refresh() }
-        rowOf(c3, bOn, bOff)
-        bShow = btn("Tampil") { Prefs.shown = true; applyOverlay(); refresh() }
-        bHide = btn("Sembunyi") { Prefs.shown = false; applyOverlay(); refresh() }
-        rowOf(c3, bShow, bHide)
-        bLock = btn("Kunci") { Prefs.locked = true; applyOverlay(); refresh() }
-        bUnlock = btn("Geser") { Prefs.locked = false; applyOverlay(); refresh() }
-        rowOf(c3, bLock, bUnlock)
-        rowOf(c3, btn("Izin overlay") { askOverlayPerm() })
-        slider(c3, "Ukuran", 0, 100, Prefs.size) { Prefs.size = it; applyOverlay() }
-        slider(c3, "Transparansi", 20, 100, Prefs.opacity) { Prefs.opacity = it; applyOverlay() }
-        c3.addView(label("Geser: seret overlay untuk memindah. Kunci: sentuhan menembus overlay.", 12f, SUB),
-            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(14) })
-
-        refreshChips()
-
-        frame = FrameLayout(this)
+        val bar = FrameLayout(this).apply { setPadding(dp(18), dp(12), dp(18), dp(18)); setBackgroundColor(UI.BG) }
+        bar.addView(go, FrameLayout.LayoutParams(MATCH_PARENT, dp(54)))
+        val frame = FrameLayout(this)
         frame.addView(sv, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        frame.addView(bar, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM))
         setContentView(frame)
-
-        if (b == null) {
-            Toast.makeText(this, CREDIT, Toast.LENGTH_LONG).show()
-            enterViews.forEach { it.alpha = 0f }
-            frame.addView(buildSplash(), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        } else {
-            splashDone = true
-        }
     }
 
-    // ---------- animasi ----------
-    private fun buildSplash(): View {
-        val s = FrameLayout(this).apply { setBackgroundColor(BG); isClickable = true }
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
-        s.addView(col, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
+    // ---------------- daftar game ----------------
+    private fun label(p: String) = try { packageManager.getApplicationLabel(packageManager.getApplicationInfo(p, 0)).toString() } catch (_: Throwable) { null }
 
-        val demo = KeyboardView(this).apply { theme = 5; alpha = 0f; scaleX = 0.9f; scaleY = 0.9f }
-        val dw = dp(230)
-        col.addView(demo, LinearLayout.LayoutParams(dw, (dw * KeyboardView.aspect(5)).toInt()))
-        demo.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(600).setInterpolator(DecelerateInterpolator()).start()
-        val keys = listOf("KEY_W", "KEY_A", "KEY_S", "KEY_D")
-        keys.forEachIndexed { i, k ->
-            h.postDelayed({ demo.onKey(k, true) }, 650L + i * 240)
-            h.postDelayed({ demo.onKey(k, false) }, 650L + i * 240 + 190)
+    private fun tile(name: String, icon: android.graphics.drawable.Drawable?, sel: Boolean, click: () -> Unit, long: (() -> Unit)?): View {
+        val t = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(4), dp(8), dp(4), dp(4)) }
+        val box = FrameLayout(this).apply {
+            background = UI.bg(this@MainActivity, UI.CHIP, 18, if (sel) 0 else 1)
+            if (sel) background = GradientDrawable().apply { setColor(UI.CHIP); cornerRadius = dp(18).toFloat(); setStroke(dp(2), UI.ACC) }
         }
-        h.postDelayed({ demo.onRel(40, -14, 0); demo.onKey("BTN_LEFT", true) }, 1700)
-        h.postDelayed({ demo.onKey("BTN_LEFT", false) }, 1850)
-
-        val word = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        "KEYGLASS".forEachIndexed { i, ch ->
-            val t = label(ch.toString(), 30f, FG).apply {
-                typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
-                letterSpacing = 0.12f; alpha = 0f; translationY = dp(24).toFloat()
-            }
-            word.addView(t)
-            t.animate().alpha(1f).translationY(0f).setStartDelay(500L + i * 70).setDuration(450)
-                .setInterpolator(DecelerateInterpolator()).start()
-        }
-        col.addView(word, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(36) })
-
-        val line = View(this).apply { setBackgroundColor(FG); scaleX = 0f }
-        col.addView(line, LinearLayout.LayoutParams(dp(140), dp(2)).apply { topMargin = dp(16) })
-        line.animate().scaleX(1f).setStartDelay(1100).setDuration(500).setInterpolator(DecelerateInterpolator()).start()
-
-        val sub = label("INPUT OVERLAY", 11f, SUB, true).apply { letterSpacing = 0.35f; alpha = 0f }
-        col.addView(sub, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(14) })
-        sub.animate().alpha(1f).setStartDelay(1300).setDuration(500).start()
-
-        s.setOnClickListener { dismissSplash(s) }
-        h.postDelayed({ dismissSplash(s) }, 2700)
-        return s
+        if (icon != null) box.addView(ImageView(this).apply { setImageDrawable(icon) }, FrameLayout.LayoutParams(dp(52), dp(52), Gravity.CENTER))
+        else box.addView(UI.text(this, "+", 26f, UI.SUB).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        t.addView(box, LinearLayout.LayoutParams(dp(72), dp(72)))
+        t.addView(UI.text(this, name, 11f, if (sel) UI.TXT else UI.SUB).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; gravity = Gravity.CENTER },
+            LinearLayout.LayoutParams(dp(76), WRAP_CONTENT).apply { topMargin = dp(6) })
+        t.setOnClickListener { click() }
+        if (long != null) t.setOnLongClickListener { long(); true }
+        return t
     }
 
-    private fun dismissSplash(s: View) {
-        if (splashDone) return
-        splashDone = true
-        s.animate().alpha(0f).setDuration(450).withEndAction {
-            frame.removeView(s)
-        }.start()
-        enterViews.forEachIndexed { i, v ->
-            v.translationY = dp(28).toFloat()
-            v.animate().alpha(1f).translationY(0f).setStartDelay(150L + i * 110).setDuration(500)
-                .setInterpolator(DecelerateInterpolator()).start()
+    private fun refreshGames() {
+        grid.removeAllViews()
+        val tiles = ArrayList<View>()
+        Store.games.forEach { p ->
+            val n = label(p)
+            if (n == null) { Store.removeGame(p); return@forEach }
+            tiles.add(tile(n, packageManager.getApplicationIcon(p), Store.current == p, { Store.current = p; refreshGames() }, {
+                AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle("Hapus $n?")
+                    .setPositiveButton("Hapus") { _, _ -> Store.removeGame(p); refreshGames() }.setNegativeButton("Batal", null).show()
+            }))
         }
+        tiles.add(tile("Tambah", null, false, { pickGame() }, null))
+        tiles.chunked(3).forEach { row ->
+            val r = LinearLayout(this)
+            row.forEach { r.addView(it, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)) }
+            repeat(3 - row.size) { r.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f)) }
+            grid.addView(r)
+        }
+        go.alpha = if (Store.current.isEmpty()) 0.4f else 1f
     }
 
-    private fun switchTheme(i: Int) {
-        preview.animate().alpha(0.15f).setDuration(110).withEndAction {
-            Prefs.theme = i; preview.theme = i; refreshChips(); applyOverlay()
-            preview.animate().alpha(1f).setDuration(260).start()
-        }.start()
+    private fun pickGame() {
+        val pm = packageManager
+        val have = Store.games.toSet()
+        val apps = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+            .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
+            .filter { it.first != packageName && it.first !in have }.distinctBy { it.first }.sortedBy { it.second.lowercase() }
+        val d = Dialog(this)
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = UI.bg(this@MainActivity, UI.CARD, 22, 1); setPadding(dp(8), dp(16), dp(8), dp(8)) }
+        box.addView(UI.text(this, "Pilih game", 16f, UI.TXT, true).apply { setPadding(dp(12), 0, dp(12), dp(8)) })
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        apps.forEach { (pk, nm) ->
+            val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(8)) }
+            r.addView(ImageView(this).apply { setImageDrawable(pm.getApplicationIcon(pk)) }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(14) })
+            r.addView(UI.text(this, nm, 14f, UI.TXT).apply { maxLines = 1 })
+            r.setOnClickListener { Store.addGame(pk); if (Store.current.isEmpty()) Store.current = pk; d.dismiss(); refreshGames() }
+            list.addView(r)
+        }
+        box.addView(ScrollView(this).apply { addView(list) }, LinearLayout.LayoutParams(MATCH_PARENT, (resources.displayMetrics.heightPixels * 0.6f).toInt()))
+        d.setContentView(box)
+        d.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        d.window?.setLayout((resources.displayMetrics.widthPixels * 0.9f).toInt(), WRAP_CONTENT)
+        d.show()
     }
 
+    // ---------------- Shizuku + mulai ----------------
     private fun shizukuReady() = try { Shizuku.pingBinder() } catch (_: Throwable) { false }
-    private fun shizukuGranted() = try {
-        Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
-    } catch (_: Throwable) { false }
+    private fun shizukuGranted() = try { Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED } catch (_: Throwable) { false }
 
-    private fun startRead() {
-        wantRead = true
-        if (!shizukuReady()) {
-            Toast.makeText(this, "Jalankan Shizuku dulu (aktifkan via Wireless debugging)", Toast.LENGTH_LONG).show()
-            packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")?.let { startActivity(it) }
-            return
-        }
-        if (!shizukuGranted()) { try { Shizuku.requestPermission(1) } catch (_: Throwable) {}; return }
-        InputReader.start()
+    private fun shzAction() {
+        if (!shizukuReady()) packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")?.let { startActivity(it) }
+        else if (!shizukuGranted()) try { Shizuku.requestPermission(1) } catch (_: Throwable) {}
     }
 
-    private fun askOverlayPerm() {
-        startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-    }
+    private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
 
-    private fun stopOverlays() {
-        stopService(Intent(this, OverlayService::class.java))
-        KeyGlassA11y.instance?.hide()
-    }
-
-    private fun setMode(m: Int) { stopOverlays(); Prefs.mode = m; Prefs.on = false; refresh() }
-
-    private fun overlayOn() {
-        if (Prefs.mode == 1) {
-            val a = KeyGlassA11y.instance
-            if (a == null) {
-                Toast.makeText(this, "Aktifkan KeyGlass di Aksesibilitas (Layanan terinstal)", Toast.LENGTH_LONG).show()
-                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); return
-            }
-            Prefs.on = true; a.show(); refresh(); return
-        }
-        if (!Settings.canDrawOverlays(this)) { askOverlayPerm(); return }
-        Prefs.on = true
-        val i = Intent(this, OverlayService::class.java).setAction(OverlayService.APPLY)
-        if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
-        refresh()
-    }
-
-    private fun applyOverlay() {
-        if (!Prefs.on) return
-        if (Prefs.mode == 1) { KeyGlassA11y.instance?.show(); return }
-        val i = Intent(this, OverlayService::class.java).setAction(OverlayService.APPLY)
-        if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
+    private fun start() {
+        val pkg = Store.current
+        if (pkg.isEmpty()) { toast("Pilih atau tambah game dulu"); return }
+        val a = KeyGlassA11y.instance
+        if (a == null) { toast("Aktifkan KeyGlass di Aksesibilitas"); startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); return }
+        if (!shizukuReady() || !shizukuGranted()) { toast("Jalankan Shizuku dan beri izin dulu"); shzAction(); return }
+        val li = packageManager.getLaunchIntentForPackage(pkg) ?: run { toast("Game tidak bisa dibuka"); return }
+        a.start(pkg)
+        startActivity(li)
     }
 
     private val tick = object : Runnable {
-        override fun run() { refresh(); h.postDelayed(this, 800) }
-    }
-
-    private fun refresh() {
-        if (wantRead && shizukuReady() && shizukuGranted() && !InputReader.running) InputReader.start()
-        val (s, d) = when {
-            InputReader.running -> "Membaca input" to "${InputReader.events} event diterima"
-            InputReader.error != null -> "Gagal" to InputReader.error!!
-            !shizukuReady() -> "Shizuku belum jalan" to "Buka aplikasi Shizuku dan start via Wireless debugging."
-            !shizukuGranted() -> "Izin Shizuku belum diberikan" to "Tekan \"Mulai baca\" lalu izinkan."
-            else -> "Siap" to "Tekan \"Mulai baca\"."
-        }
-        tvStatus.text = s; tvDetail.text = d
-        if (InputReader.running) { if (!pulse.isStarted) pulse.start() }
-        else { if (pulse.isStarted) pulse.cancel(); dot.alpha = 0.3f }
-        tvOverlay.text = if (Prefs.mode == 1)
-            (if (KeyGlassA11y.instance != null) "Aksesibilitas aktif." else "Aksesibilitas belum aktif: Pengaturan > Aksesibilitas > KeyGlass.")
-        else (if (Settings.canDrawOverlays(this)) "Izin overlay aktif." else "Izin overlay belum diberikan.")
-        style(bSndOn, Prefs.soundOn); style(bSndOff, !Prefs.soundOn)
-        style(bModeA, Prefs.mode == 1); style(bModeN, Prefs.mode == 0)
-        style(bOn, Prefs.on); style(bOff, !Prefs.on)
-        style(bShow, Prefs.shown); style(bHide, !Prefs.shown)
-        style(bLock, Prefs.locked); style(bUnlock, !Prefs.locked)
-    }
-
-    private fun pickSkin() {
-        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
-        startActivityForResult(i, 42)
-    }
-
-    override fun onActivityResult(req: Int, res: Int, data: Intent?) {
-        super.onActivityResult(req, res, data)
-        val uri = data?.data ?: return
-        if (req != 42 || res != RESULT_OK) return
-        try {
-            val o = android.graphics.BitmapFactory.Options().apply { inSampleSize = 1 }
-            val bytes = contentResolver.openInputStream(uri)!!.use { it.readBytes() }
-            val b0 = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o) ?: throw Exception("bukan gambar")
-            val sc = minOf(1f, 800f / maxOf(b0.width, b0.height))
-            val b = android.graphics.Bitmap.createScaledBitmap(b0, (b0.width * sc).toInt(), (b0.height * sc).toInt(), true)
-            java.io.File(filesDir, "skin.png").outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 90, it) }
-            Prefs.theme = 3; preview.skin = b; preview.theme = 3; refreshChips(); applyOverlay()
-        } catch (e: Throwable) {
-            Toast.makeText(this, "Gagal: ${e.message}", Toast.LENGTH_LONG).show()
+        override fun run() {
+            val sr = shizukuReady(); val sg = shizukuGranted()
+            shzDot.background = dot(if (sr && sg) UI.ACC else if (sr) 0xFFF5B83D.toInt() else UI.OFF)
+            shzTx.text = if (!sr) "Belum jalan" else if (!sg) "Perlu izin" else "Terhubung"
+            val on = KeyGlassA11y.instance != null
+            a11yDot.background = dot(if (on) UI.ACC else UI.OFF)
+            a11yTx.text = if (on) "Aktif" else "Belum aktif"
+            h.postDelayed(this, 1000)
         }
     }
 
-    private fun refreshChips() { themeBtns.forEachIndexed { i, t -> style(t, i == Prefs.theme) } }
-
-    override fun onKey(name: String, down: Boolean) { preview.onKey(name, down) }
-    override fun onRel(dx: Int, dy: Int, wheel: Int) { preview.onRel(dx, dy, wheel) }
-
-    override fun onStart() { super.onStart(); InputReader.add(this); h.post(tick) }
-    override fun onStop() { super.onStop(); InputReader.remove(this); h.removeCallbacks(tick); if (pulse.isStarted) pulse.cancel() }
+    override fun onResume() { super.onResume(); refreshGames(); h.post(tick) }
+    override fun onPause() { super.onPause(); h.removeCallbacks(tick) }
 }

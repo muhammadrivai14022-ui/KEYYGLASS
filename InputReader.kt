@@ -21,6 +21,7 @@ object InputReader {
     @Volatile var events = 0L; private set
     @Volatile var error: String? = null; private set
     private var proc: Process? = null
+    private val MOUSE_BTN = setOf("BTN_LEFT", "BTN_RIGHT", "BTN_MIDDLE", "BTN_SIDE", "BTN_EXTRA")
 
     fun add(l: Listener) { listeners.addIfAbsent(l) }
     fun remove(l: Listener) { listeners.remove(l) }
@@ -62,10 +63,9 @@ object InputReader {
         when (t[1]) {
             "EV_KEY" -> {
                 val name = t[2]
-                if (!name.startsWith("KEY_") && !name.startsWith("BTN_")) return
+                if (!name.startsWith("KEY_") && name !in MOUSE_BTN) return
                 val down = when (t[3]) { "DOWN" -> true; "UP" -> false; else -> return }
                 events++
-                if (down && name.startsWith("KEY_")) ClickSound.play()
                 main.post { for (l in listeners) l.onKey(name, down) }
             }
             "EV_REL" -> {

@@ -14,6 +14,7 @@ jobs:
           mkdir -p app/src/main/res/xml app/src/main/res/values
           [ -f accessibility_config.xml ] && mv accessibility_config.xml app/src/main/res/xml/
           [ -f strings.xml ] && mv strings.xml app/src/main/res/values/
+          for f in res__*; do [ -f "$f" ] || continue; d="app/src/main/$(echo "$f" | sed 's#__#/#g')"; mkdir -p "$(dirname "$d")"; mv "$f" "$d"; done
           ls -R app
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }

@@ -6,7 +6,8 @@
     <queries><package android:name="moe.shizuku.privileged.api" /></queries>
     <application
         android:label="KeyGlass"
-        android:icon="@android:drawable/sym_def_app_icon"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>

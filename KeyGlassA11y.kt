@@ -21,7 +21,7 @@ class KeyGlassA11y : AccessibilityService() {
     }
 
     fun show() {
-        Prefs.init(this)
+        Prefs.init(this); ClickSound.init(applicationContext)
         if (ctrl == null) ctrl = OverlayController(this, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY)
         ctrl!!.apply()
         try {

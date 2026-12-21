@@ -65,6 +65,7 @@ object InputReader {
                 if (!name.startsWith("KEY_") && !name.startsWith("BTN_")) return
                 val down = when (t[3]) { "DOWN" -> true; "UP" -> false; else -> return }
                 events++
+                if (down && name.startsWith("KEY_")) ClickSound.play()
                 main.post { for (l in listeners) l.onKey(name, down) }
             }
             "EV_REL" -> {

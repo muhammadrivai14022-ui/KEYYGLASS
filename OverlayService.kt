@@ -21,7 +21,7 @@ class OverlayService : Service() {
 
     override fun onBind(i: Intent?): IBinder? = null
 
-    override fun onCreate() { super.onCreate(); Prefs.init(this) }
+    override fun onCreate() { super.onCreate(); Prefs.init(this); ClickSound.init(applicationContext) }
 
     override fun onStartCommand(i: Intent?, flags: Int, startId: Int): Int {
         startFg()

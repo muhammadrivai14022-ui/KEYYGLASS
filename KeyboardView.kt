@@ -10,8 +10,8 @@ import kotlin.math.abs
 
 class KeyboardView(ctx: Context) : View(ctx) {
     companion object {
-        fun aspect(theme: Int) = if (theme == 4) 7.4f / 10.4f else 5.4f / 10.4f
-        val THEME_NAMES = arrayOf("Amber", "Es", "Polos", "Gambar", "Maskot", "Mono")
+        fun aspect(theme: Int) = if (theme == 4 || theme == 6) 7.4f / 10.4f else 5.4f / 10.4f
+        val THEME_NAMES = arrayOf("Amber", "Es", "Polos", "Gambar", "Maskot", "Mono", "Maskot 3D")
         // bg, tombol, garis, aktif, teks, teks aktif
         private val THEMES = arrayOf(
             intArrayOf(0xFF12151C.toInt(), 0xFF222733.toInt(), 0xFF3A4152.toInt(), 0xFFFFB020.toInt(), 0xFFC9CED8.toInt(), 0xFF1A1200.toInt()),
@@ -19,8 +19,15 @@ class KeyboardView(ctx: Context) : View(ctx) {
             intArrayOf(0x00000000, 0x55000000, 0xAAFFFFFF.toInt(), 0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt(), 0xFF000000.toInt()),
             intArrayOf(0xFF000000.toInt(), 0x66000000, 0xAAFFFFFF.toInt(), 0xFFFFB020.toInt(), 0xFFFFFFFF.toInt(), 0xFF1A1200.toInt()),
             intArrayOf(0xFF10141B.toInt(), 0xCC222733.toInt(), 0xFF3A4152.toInt(), 0xFFFFB020.toInt(), 0xFFC9CED8.toInt(), 0xFF1A1200.toInt()),
-            intArrayOf(0xFF000000.toInt(), 0xFF111111.toInt(), 0xFF3A3A3A.toInt(), 0xFFFFFFFF.toInt(), 0xFFBDBDBD.toInt(), 0xFF000000.toInt())
+            intArrayOf(0xFF000000.toInt(), 0xFF111111.toInt(), 0xFF3A3A3A.toInt(), 0xFFFFFFFF.toInt(), 0xFFBDBDBD.toInt(), 0xFF000000.toInt()),
+            intArrayOf(0xFF0B0E14.toInt(), 0xFF2A3040.toInt(), 0xFF4A5268.toInt(), 0xFFFFB020.toInt(), 0xFFD6DAE3.toInt(), 0xFF1A1200.toInt())
         )
+        fun blend(a: Int, b: Int, f: Float): Int {
+            val g = 1f - f
+            return Color.argb(
+                (Color.alpha(a) * g + Color.alpha(b) * f).toInt(), (Color.red(a) * g + Color.red(b) * f).toInt(),
+                (Color.green(a) * g + Color.green(b) * f).toInt(), (Color.blue(a) * g + Color.blue(b) * f).toInt())
+        }
         private class K(val id: String, val label: String, val row: Int, val x: Float, val w: Float)
         private val KEYS: List<K> = run {
             val l = ArrayList<K>()
@@ -82,7 +89,8 @@ class KeyboardView(ctx: Context) : View(ctx) {
     override fun onDraw(c: Canvas) {
         val t = THEMES[theme.coerceIn(0, THEMES.size - 1)]
         val u = width / 10.4f
-        val chr = theme == 4
+        val chr = theme == 4 || theme == 6
+        val d3 = theme == 6
         val oy = if (chr) height - 5.4f * u else (height - 5.4f * u) / 2f
         val ox = 0.2f * u
         val top = oy + 0.2f * u
@@ -104,18 +112,29 @@ class KeyboardView(ctx: Context) : View(ctx) {
         if (pawLx.isNaN()) { pawLx = ltx; pawLy = lty; pawRx = rtx; pawRy = rty }
         pawLx += (ltx - pawLx) * 0.4f; pawLy += (lty - pawLy) * 0.4f
         pawRx += (rtx - pawRx) * 0.4f; pawRy += (rty - pawRy) * 0.4f
+        val m3 = android.graphics.Matrix()
+        if (d3) {
+            val bw = width.toFloat(); val bb = oy + 5.4f * u
+            m3.setPolyToPoly(floatArrayOf(0f, oy, bw, oy, bw, bb, 0f, bb), 0, floatArrayOf(0.08f * bw, oy, 0.92f * bw, oy, bw, bb, 0f, bb), 0, 4)
+        }
+        val pts = floatArrayOf(pawLx, pawLy, pawRx, pawRy)
+        if (d3) m3.mapPoints(pts)
+        val plx = pts[0]; val ply = pts[1]; val prx = pts[2]; val pry = pts[3]
         if (chr) {
             val hx = ox + 3.7f * u
             val hy = oy - 0.1f * u
             p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND; p.strokeWidth = 0.3f * u; p.color = SHADE
-            c.drawLine(hx - 0.8f * u, hy + 0.6f * u, pawLx, pawLy, p)
-            c.drawLine(hx + 0.8f * u, hy + 0.6f * u, pawRx, pawRy, p)
+            c.drawLine(hx - 0.8f * u, hy + 0.6f * u, plx, ply, p)
+            c.drawLine(hx + 0.8f * u, hy + 0.6f * u, prx, pry, p)
             p.strokeCap = Paint.Cap.BUTT
             p.style = Paint.Style.FILL; p.color = BODY
             c.drawCircle(hx - 0.7f * u, hy - 0.85f * u, 0.3f * u, p)
             c.drawCircle(hx + 0.7f * u, hy - 0.85f * u, 0.3f * u, p)
             r.set(hx - 1.15f * u, hy - 0.95f * u, hx + 1.15f * u, hy + 0.95f * u)
+            if (d3) p.shader = android.graphics.RadialGradient(hx - 0.45f * u, hy - 0.55f * u, 1.9f * u,
+                intArrayOf(0xFFE6FFF3.toInt(), BODY, SHADE), floatArrayOf(0f, 0.55f, 1f), android.graphics.Shader.TileMode.CLAMP)
             c.drawOval(r, p)
+            p.shader = null
             p.style = Paint.Style.STROKE; p.strokeWidth = 0.05f * u; p.color = SHADE
             c.drawOval(r, p)
             val blink = System.currentTimeMillis() % 3500 < 140
@@ -150,11 +169,22 @@ class KeyboardView(ctx: Context) : View(ctx) {
         }
 
         p.textAlign = Paint.Align.CENTER
+        c.save()
+        if (d3) c.concat(m3)
         for (k in KEYS) {
             r.set(ox + k.x * u + g, top + k.row * u + g, ox + (k.x + k.w) * u - g, top + (k.row + 1) * u - g)
             val on = k.id in pressed
+            if (d3) {
+                val depth = 0.1f * u
+                r.offset(0f, depth)
+                p.style = Paint.Style.FILL; p.color = if (on) 0xFF8A5500.toInt() else 0xFF06080C.toInt()
+                c.drawRoundRect(r, 0.18f * u, 0.18f * u, p)
+                r.offset(0f, -depth + (if (on) depth * 0.75f else 0f))
+            }
             p.style = Paint.Style.FILL; p.color = if (on) t[3] else t[1]
+            if (d3) p.shader = android.graphics.LinearGradient(r.left, r.top, r.left, r.bottom, blend(p.color, Color.WHITE, 0.22f), p.color, android.graphics.Shader.TileMode.CLAMP)
             c.drawRoundRect(r, 0.18f * u, 0.18f * u, p)
+            p.shader = null
             p.style = Paint.Style.STROKE; p.strokeWidth = 0.04f * u; p.color = t[2]
             c.drawRoundRect(r, 0.18f * u, 0.18f * u, p)
             p.style = Paint.Style.FILL; p.color = if (on) t[5] else t[4]
@@ -203,15 +233,22 @@ class KeyboardView(ctx: Context) : View(ctx) {
         c.drawCircle(midX, cy, 0.7f * u, p)
         p.style = Paint.Style.FILL; p.color = t[3]
         c.drawCircle(midX + mx * 0.5f * u, cy + my * 0.5f * u, 0.17f * u, p)
+        c.restore()
 
         if (chr) {
             val dl = lk != null
             val dr = "BTN_LEFT" in pressed || "BTN_RIGHT" in pressed
             for (i in 0..1) {
                 val down = if (i == 0) dl else dr
-                val x = if (i == 0) pawLx else pawRx; val y = if (i == 0) pawLy else pawRy
+                val x = if (i == 0) plx else prx; val y = if (i == 0) ply else pry
                 p.style = Paint.Style.FILL; p.color = if (down) 0xFFFFD27A.toInt() else BODY
+                if (d3) {
+                    p.color = 0x55000000; c.drawCircle(x + 0.05f * u, y + 0.14f * u, 0.34f * u, p)
+                    p.color = if (down) 0xFFFFD27A.toInt() else BODY
+                    p.shader = android.graphics.RadialGradient(x - 0.12f * u, y - 0.14f * u, 0.5f * u, Color.WHITE, p.color, android.graphics.Shader.TileMode.CLAMP)
+                }
                 c.drawCircle(x, y, (if (down) 0.3f else 0.36f) * u, p)
+                p.shader = null
                 p.style = Paint.Style.STROKE; p.strokeWidth = 0.04f * u; p.color = SHADE
                 c.drawCircle(x, y, (if (down) 0.3f else 0.36f) * u, p)
                 p.style = Paint.Style.FILL; p.color = SHADE

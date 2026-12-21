@@ -47,6 +47,8 @@ class MainActivity : Activity(), InputReader.Listener {
     private lateinit var tvOverlay: TextView
     private lateinit var bOn: TextView
     private lateinit var bOff: TextView
+    private lateinit var bSndOn: TextView
+    private lateinit var bSndOff: TextView
     private lateinit var bModeA: TextView
     private lateinit var bModeN: TextView
     private lateinit var bShow: TextView
@@ -138,7 +140,7 @@ class MainActivity : Activity(), InputReader.Listener {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        Prefs.init(this)
+        Prefs.init(this); ClickSound.init(applicationContext)
         window.statusBarColor = BG; window.navigationBarColor = BG
         val sv = ScrollView(this).apply { setBackgroundColor(BG); isVerticalScrollBarEnabled = false }
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(48), dp(18), dp(32)) }
@@ -176,6 +178,15 @@ class MainActivity : Activity(), InputReader.Listener {
         rowOf(c2, btn("Pilih gambar skin") { pickSkin() })
         c2.addView(label("Tekan tombol atau gerakkan mouse untuk mencoba.", 12f, SUB),
             LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) })
+
+        // --- Suara
+        val cs = card("Suara keyboard")
+        cs.addView(label("Bunyi ketikan saat keyboard fisik ditekan.", 13f, SUB), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(8) })
+        bSndOn = btn("Nyala") { Prefs.soundOn = true; ClickSound.test(); refresh() }
+        bSndOff = btn("Mati") { Prefs.soundOn = false; refresh() }
+        rowOf(cs, bSndOn, bSndOff)
+        slider(cs, "Volume", 0, 100, Prefs.soundVol) { Prefs.soundVol = it; ClickSound.test() }
+        rowOf(cs, btn("Tes suara") { ClickSound.test() })
 
         // --- Overlay
         val c3 = card("Overlay layar")
@@ -344,6 +355,7 @@ class MainActivity : Activity(), InputReader.Listener {
         tvOverlay.text = if (Prefs.mode == 1)
             (if (KeyGlassA11y.instance != null) "Aksesibilitas aktif." else "Aksesibilitas belum aktif: Pengaturan > Aksesibilitas > KeyGlass.")
         else (if (Settings.canDrawOverlays(this)) "Izin overlay aktif." else "Izin overlay belum diberikan.")
+        style(bSndOn, Prefs.soundOn); style(bSndOff, !Prefs.soundOn)
         style(bModeA, Prefs.mode == 1); style(bModeN, Prefs.mode == 0)
         style(bOn, Prefs.on); style(bOff, !Prefs.on)
         style(bShow, Prefs.shown); style(bHide, !Prefs.shown)

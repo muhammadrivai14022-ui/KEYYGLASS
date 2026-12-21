@@ -10,6 +10,8 @@ object Prefs {
     var size: Int get() = sp.getInt("size", 50); set(v) = sp.edit().putInt("size", v).apply()      // 0..100
     var opacity: Int get() = sp.getInt("opacity", 85); set(v) = sp.edit().putInt("opacity", v).apply() // 20..100
     var mode: Int get() = sp.getInt("mode", 1); set(v) = sp.edit().putInt("mode", v).apply() // 0 biasa, 1 aksesibilitas
+    var soundOn: Boolean get() = sp.getBoolean("snd", false); set(v) = sp.edit().putBoolean("snd", v).apply()
+    var soundVol: Int get() = sp.getInt("sndv", 35); set(v) = sp.edit().putInt("sndv", v).apply()
     var on: Boolean get() = sp.getBoolean("on", false); set(v) = sp.edit().putBoolean("on", v).apply()
     var shown: Boolean get() = sp.getBoolean("shown", true); set(v) = sp.edit().putBoolean("shown", v).apply()
     var locked: Boolean get() = sp.getBoolean("locked", false); set(v) = sp.edit().putBoolean("locked", v).apply()
